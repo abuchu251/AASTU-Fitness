@@ -1,0 +1,19 @@
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Generated files
+generated/
+
+# Local overrides
+local-*.yaml
+*-local.yaml
+
+# Secrets (should never be committed)
+secrets/*.yaml
+!secrets/app-secrets.yaml.example
+
+# Kustomize build output
+kustomization-build.yaml
+

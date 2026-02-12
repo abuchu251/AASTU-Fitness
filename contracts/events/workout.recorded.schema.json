@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workout Recorded Event",
+  "description": "Event published when a workout is recorded in the system",
+  "type": "object",
+  "required": ["eventId", "eventType", "timestamp", "data"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for the event (UUID4)"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": ["workout.recorded"],
+      "description": "Type of event"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the event was created"
+    },
+    "data": {
+      "type": "object",
+      "required": ["workoutId", "userId", "type", "duration", "distance", "calories"],
+      "description": "Workout data payload",
+      "properties": {
+        "workoutId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Unique identifier for the workout record"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Unique identifier for the user who performed the workout"
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Optional identifier for the event/challenge this workout belongs to"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of workout (e.g., running, cycling, swimming, weightlifting)",
+          "examples": ["running", "cycling", "swimming", "weightlifting"]
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Duration of the workout in minutes"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Distance covered in kilometers"
+        },
+        "calories": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Calories burned during the workout"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "550e8400-e29b-41d4-a716-446655440000",
+      "eventType": "workout.recorded",
+      "timestamp": "2024-01-01T12:00:00Z",
+      "data": {
+        "workoutId": "660e8400-e29b-41d4-a716-446655440001",
+        "userId": "user-123",
+        "type": "running",
+        "duration": 30,
+        "distance": 5.2,
+        "calories": 350.5
+      }
+    }
+  ]
+}

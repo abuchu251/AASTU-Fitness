@@ -1,0 +1,292 @@
+services:
+  # Redis Streams Broker (kept for backward compatibility if needed)
+  redis:
+    image: redis:7
+    container_name: redis-broker
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: rabbitmq-broker
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # PostgreSQL for Workout Ingest Service
+  postgres-workout:
+    image: postgres:15-alpine
+    container_name: postgres-workout
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: workoutdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-workout-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d workoutdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # PostgreSQL for Achievement Engine
+  postgres-achievement:
+    image: postgres:15-alpine
+    container_name: postgres-achievement
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: achievementdb
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-achievement-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d achievementdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # PostgreSQL for Analytics Leaderboard Service
+  postgres-leaderboard:
+    image: postgres:15-alpine
+    container_name: postgres-leaderboard
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: leaderboarddb
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-leaderboard-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d leaderboarddb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # PostgreSQL for Notification Service
+  postgres-notification:
+    image: postgres:15-alpine
+    container_name: postgres-notification
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notificationdb
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-notification-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notificationdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # PostgreSQL for Auth Service
+  postgres-auth:
+    image: postgres:15-alpine
+    container_name: postgres-auth
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: authdb
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d authdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  # Authentication Service
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: auth-service
+    ports:
+      - "8012:8012"
+    environment:
+      AUTH_DB_URL: postgresql+asyncpg://postgres:postgres@postgres-auth:5432/authdb
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      SERVICE_PORT: "8012"
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+    networks:
+      - fitness-network
+
+  # Workout Ingest Service
+  workout-ingest-service:
+    build:
+      context: .
+      dockerfile: workout-ingest-service/Dockerfile
+    container_name: workout-ingest-service
+    ports:
+      - "8010:8010"
+    environment:
+      WORKOUT_DB_URL: postgresql+asyncpg://postgres:postgres@postgres-workout:5432/workoutdb
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      SERVICE_PORT: "8010"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-secret-key-change-in-production}
+    depends_on:
+      postgres-workout:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - fitness-network
+
+  # Achievement Engine
+  achievement-engine:
+    build:
+      context: .
+      dockerfile: achievement-engine/Dockerfile
+    container_name: achievement-engine
+    ports:
+      - "8011:8011"
+    environment:
+      ACHIEVEMENT_DB_URL: postgresql+asyncpg://postgres:postgres@postgres-achievement:5432/achievementdb
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      SERVICE_PORT: "8011"
+      ACHIEVEMENT_GROUP: achievement-group
+      CONSUMER_NAME: achievement-worker-1
+      DLQ_STREAM: workouts-dlq
+      MAX_RETRIES: "5"
+    depends_on:
+      postgres-achievement:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - fitness-network
+
+  # Analytics Leaderboard Service
+  analytics-leaderboard-service:
+    build:
+      context: .
+      dockerfile: analytics-leaderboard-service/Dockerfile
+    container_name: analytics-leaderboard-service
+    ports:
+      - "8020:8020"
+    environment:
+      LEADERBOARD_DB_URL: postgresql+asyncpg://postgres:postgres@postgres-leaderboard:5432/leaderboarddb
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      SERVICE_PORT: "8020"
+      ANALYTICS_GROUP: analytics-group
+      CONSUMER_NAME: analytics-worker-1
+      DLQ_STREAM: achievements-dlq
+      MAX_RETRIES: "5"
+    depends_on:
+      postgres-leaderboard:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - fitness-network
+
+  # Notification Service
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: notification-service
+    ports:
+      - "8030:8030"
+    environment:
+      NOTIFICATION_DB_URL: postgresql+asyncpg://postgres:postgres@postgres-notification:5432/notificationdb
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      SERVICE_PORT: "8030"
+      NOTIFY_GROUP: notify-group
+      CONSUMER_NAME: notify-worker-1
+      DLQ_STREAM: notifications-dlq
+      MAX_RETRIES: "5"
+      EMAIL_FROM: no-reply@example.com
+    depends_on:
+      postgres-notification:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - fitness-network
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_WORKOUT_API_URL: http://localhost:8010
+        VITE_ACHIEVEMENT_API_URL: http://localhost:8011
+        VITE_LEADERBOARD_API_URL: http://localhost:8020
+        VITE_NOTIFICATION_API_URL: http://localhost:8030
+        VITE_AUTH_API_URL: http://localhost:8012
+        VITE_WS_URL: ws://localhost:8030/ws
+        VITE_APP_NAME: Fitness Challenge Platform
+    container_name: fitness-platform-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - workout-ingest-service
+      - achievement-engine
+      - analytics-leaderboard-service
+      - notification-service
+      - auth-service
+    networks:
+      - fitness-network
+
+volumes:
+  redis-data:
+  rabbitmq-data:
+  postgres-workout-data:
+  postgres-achievement-data:
+  postgres-leaderboard-data:
+  postgres-notification-data:
+  postgres-auth-data:
+
+networks:
+  fitness-network:
+    driver: bridge

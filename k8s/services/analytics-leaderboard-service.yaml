@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-leaderboard-service
+  namespace: fitness-platform
+  labels:
+    app: analytics-leaderboard-service
+spec:
+  ports:
+    - port: 8020
+      targetPort: 8020
+      name: http
+  selector:
+    app: analytics-leaderboard-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-leaderboard-service
+  namespace: fitness-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytics-leaderboard-service
+  template:
+    metadata:
+      labels:
+        app: analytics-leaderboard-service
+    spec:
+      containers:
+      - name: analytics-leaderboard-service
+        image: event_driven_fitness_platform_new-analytics-leaderboard-service:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8020
+          name: http
+        env:
+        - name: LEADERBOARD_DB_URL
+          value: "postgresql+asyncpg://postgres:$(POSTGRES_PASSWORD)@postgres-leaderboard:5432/leaderboarddb"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: postgres-password
+        - name: REDIS_URL
+          value: "redis://redis:6379/0"
+        - name: RABBITMQ_URL
+          value: "amqp://$(RABBITMQ_USERNAME):$(RABBITMQ_PASSWORD)@rabbitmq:5672/"
+        - name: RABBITMQ_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: rabbitmq-username
+        - name: RABBITMQ_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: rabbitmq-password
+        - name: SERVICE_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: leaderboard-service-port
+        - name: ANALYTICS_GROUP
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: analytics-group
+        - name: CONSUMER_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: analytics-consumer-name
+        - name: DLQ_STREAM
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: achievements-dlq
+        - name: MAX_RETRIES
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: max-retries
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8020
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8020
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "1000m"
+      initContainers:
+      - name: wait-for-db
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres-leaderboard -U postgres; do
+            echo "Waiting for postgres-leaderboard..."
+            sleep 2
+          done
+        env:
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: postgres-password
+      - name: wait-for-rabbitmq
+        image: rabbitmq:3.12-management-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z rabbitmq 5672; do
+            echo "Waiting for rabbitmq..."
+            sleep 2
+          done

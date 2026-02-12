@@ -1,0 +1,76 @@
+# Pod Disruption Budgets for High Availability
+# Ensures minimum number of pods are available during voluntary disruptions
+# Usage: kubectl apply -f k8s/pod-disruption-budget.yaml
+
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth-service-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: auth-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: workout-ingest-service-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: workout-ingest-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: achievement-engine-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: achievement-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: analytics-leaderboard-service-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: analytics-leaderboard-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notification-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+  namespace: fitness-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+---
+# Pod Disruption Budgets ensure that during:
+# - Node maintenance
+# - Cluster upgrades
+# - Voluntary pod evictions
+# At least the specified number of pods remain available
+

@@ -1,0 +1,26 @@
+# Kustomization file for easier management
+# Usage: kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: fitness-platform
+
+resources:
+  - namespace.yaml
+  - secrets/app-secrets.yaml
+  - configmaps/app-config.yaml
+  - configmaps/frontend-config.yaml
+  - databases/postgres-workout.yaml
+  - databases/postgres-achievement.yaml
+  - databases/postgres-leaderboard.yaml
+  - databases/postgres-notification.yaml
+  - databases/postgres-auth.yaml
+  - infrastructure/rabbitmq.yaml
+  - infrastructure/redis.yaml
+  - services/auth-service.yaml
+  - services/workout-ingest-service.yaml
+  - services/achievement-engine.yaml
+  - services/analytics-leaderboard-service.yaml
+  - services/notification-service.yaml
+  - frontend/frontend.yaml
+  - ingress/ingress.yaml

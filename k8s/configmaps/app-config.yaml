@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: fitness-platform
+data:
+  # Service Ports
+  auth-service-port: "8012"
+  workout-service-port: "8010"
+  achievement-service-port: "8011"
+  leaderboard-service-port: "8020"
+  notification-service-port: "8030"
+  
+  # RabbitMQ Configuration
+  rabbitmq-host: "rabbitmq"
+  rabbitmq-port: "5672"
+  rabbitmq-management-port: "15672"
+  rabbitmq-exchange: "fitness-events"
+  rabbitmq-dlx: "fitness-events-dlx"
+  rabbitmq-username: "admin"
+  
+  # Consumer Configuration
+  achievement-group: "achievement-group"
+  achievement-consumer-name: "achievement-worker-1"
+  analytics-group: "analytics-group"
+  analytics-consumer-name: "analytics-worker-1"
+  notify-group: "notify-group"
+  notify-consumer-name: "notify-worker-1"
+  
+  # Retry Configuration
+  max-retries: "5"
+  
+  # DLQ Configuration
+  workouts-dlq: "workouts-dlq"
+  achievements-dlq: "achievements-dlq"
+  notifications-dlq: "notifications-dlq"
+  
+  # Email Configuration
+  email-from: "no-reply@example.com"
+  
+  # Timeout Configuration (in seconds)
+  http-request-timeout: "30"
+  database-query-timeout: "10"
+  database-connection-timeout: "5"
+  rabbitmq-connection-timeout: "5"
+  rabbitmq-publish-timeout: "5"
+  rabbitmq-consume-timeout: "30"
+  
+  # Rate Limiting Configuration
+  rate-limit-per-minute: "60"
+  rate-limit-per-hour: "1000"
+  rate-limit-per-day: "10000"
+  auth-rate-limit-per-minute: "30"  # Stricter for auth endpoints
+

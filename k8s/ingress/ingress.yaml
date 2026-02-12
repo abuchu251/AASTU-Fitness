@@ -1,0 +1,81 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fitness-platform-ingress
+  namespace: fitness-platform
+  annotations:
+    # For NGINX Ingress Controller
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    # WebSocket support
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx  # Adjust based on your ingress controller
+  rules:
+  - host: fitness-platform.local  # Change to your domain
+    http:
+      paths:
+      # Frontend
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              number: 80
+      # Auth Service
+      - path: /api/auth
+        pathType: Prefix
+        backend:
+          service:
+            name: auth-service
+            port:
+              number: 8012
+      # Workout Service
+      - path: /api/workouts
+        pathType: Prefix
+        backend:
+          service:
+            name: workout-ingest-service
+            port:
+              number: 8010
+      # Achievement Service
+      - path: /api/achievements
+        pathType: Prefix
+        backend:
+          service:
+            name: achievement-engine
+            port:
+              number: 8011
+      # Leaderboard Service
+      - path: /api/leaderboard
+        pathType: Prefix
+        backend:
+          service:
+            name: analytics-leaderboard-service
+            port:
+              number: 8020
+      # Notification Service
+      - path: /api/notifications
+        pathType: Prefix
+        backend:
+          service:
+            name: notification-service
+            port:
+              number: 8030
+      # WebSocket
+      - path: /ws
+        pathType: Prefix
+        backend:
+          service:
+            name: notification-service
+            port:
+              number: 8030
+---
+# Alternative: If using different ingress controller, adjust annotations
+# For example, Traefik:
+# annotations:
+#   traefik.ingress.kubernetes.io/rule-type: PathPrefix
+#   traefik.ingress.kubernetes.io/router.entrypoints: web
+

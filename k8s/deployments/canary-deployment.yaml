@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workout-ingest-service-stable
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    track: stable
+spec:
+  replicas: 9  # 90% of traffic
+  selector:
+    matchLabels:
+      app: workout-ingest-service
+      track: stable
+  template:
+    metadata:
+      labels:
+        app: workout-ingest-service
+        track: stable
+        version: v1.0.0
+    spec:
+      containers:
+      - name: workout-ingest-service
+        image: workout-ingest-service:v1.0.0
+        ports:
+        - containerPort: 8010
+        # ... (env vars)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workout-ingest-service-canary
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    track: canary
+spec:
+  replicas: 1  # 10% of traffic
+  selector:
+    matchLabels:
+      app: workout-ingest-service
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: workout-ingest-service
+        track: canary
+        version: v1.1.0
+    spec:
+      containers:
+      - name: workout-ingest-service
+        image: workout-ingest-service:v1.1.0
+        ports:
+        - containerPort: 8010
+        # ... (env vars)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workout-ingest-service
+  namespace: fitness-platform
+spec:
+  selector:
+    app: workout-ingest-service
+  ports:
+  - port: 8010
+    targetPort: 8010
+---
+# Using Istio VirtualService for traffic splitting (if Istio is installed)
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: workout-ingest-service
+  namespace: fitness-platform
+spec:
+  hosts:
+  - workout-ingest-service
+  http:
+  - match:
+    - headers:
+        canary:
+          exact: "true"
+    route:
+    - destination:
+        host: workout-ingest-service
+        subset: canary
+      weight: 100
+  - route:
+    - destination:
+        host: workout-ingest-service
+        subset: stable
+      weight: 90
+    - destination:
+        host: workout-ingest-service
+        subset: canary
+      weight: 10
+---
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: workout-ingest-service
+  namespace: fitness-platform
+spec:
+  host: workout-ingest-service
+  subsets:
+  - name: stable
+    labels:
+      track: stable
+  - name: canary
+    labels:
+      track: canary
+

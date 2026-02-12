@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: fitness-platform
+data:
+  VITE_APP_NAME: "Fitness Challenge Platform"
+  # Note: API URLs will be set via Ingress or Service names
+  # These will be overridden in the Deployment with actual service URLs
+

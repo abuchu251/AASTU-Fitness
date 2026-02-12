@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+pydantic
+sqlalchemy
+asyncpg
+alembic
+redis>=4.6
+aio-pika>=9.0.0
+python-dotenv
+loguru
+pytest
+pytest-asyncio
+httpx
+aiosqlite
+python-jose[cryptography]
+passlib[bcrypt]
+pybreaker>=1.0.0

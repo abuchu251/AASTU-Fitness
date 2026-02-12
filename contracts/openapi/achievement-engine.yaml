@@ -1,0 +1,143 @@
+openapi: 3.1.0
+info:
+  title: Achievement Engine Service
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      summary: Health
+      description: "Health check endpoint.\n\nReturns:\n    HealthResponse: Service\
+        \ health status"
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /achievements/{user_id}:
+    get:
+      summary: Get Achievements
+      description: "Get all achievements for a specific user.\n\nArgs:\n    user_id:\
+        \ User ID to query achievements for\n    session: Database session dependency\n\
+        \    \nReturns:\n    List of achievements for the user\n    \nRaises:\n  \
+        \  HTTPException: If database query fails"
+      operationId: get_achievements_achievements__user_id__get
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AchievementResponse'
+                title: Response Get Achievements Achievements  User Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AchievementResponse:
+      properties:
+        achievement_id:
+          type: string
+          title: Achievement Id
+        user_id:
+          type: string
+          title: User Id
+        type:
+          type: string
+          title: Type
+        level:
+          type: string
+          title: Level
+        points:
+          type: integer
+          title: Points
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        is_provisional:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Provisional
+          default: false
+        validated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Validated At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - achievement_id
+      - user_id
+      - type
+      - level
+      - points
+      - created_at
+      title: AchievementResponse
+      description: Achievement response schema
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        service:
+          type: string
+          title: Service
+      type: object
+      required:
+      - status
+      - service
+      title: HealthResponse
+      description: Health check response schema
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: achievement-engine
+  namespace: fitness-platform
+  labels:
+    app: achievement-engine
+spec:
+  ports:
+    - port: 8011
+      targetPort: 8011
+      name: http
+  selector:
+    app: achievement-engine
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: achievement-engine
+  namespace: fitness-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: achievement-engine
+  template:
+    metadata:
+      labels:
+        app: achievement-engine
+    spec:
+      containers:
+      - name: achievement-engine
+        image: event_driven_fitness_platform_new-achievement-engine:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8011
+          name: http
+        env:
+        - name: ACHIEVEMENT_DB_URL
+          value: "postgresql+asyncpg://postgres:$(POSTGRES_PASSWORD)@postgres-achievement:5432/achievementdb"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: postgres-password
+        - name: REDIS_URL
+          value: "redis://redis:6379/0"
+        - name: RABBITMQ_URL
+          value: "amqp://$(RABBITMQ_USERNAME):$(RABBITMQ_PASSWORD)@rabbitmq:5672/"
+        - name: RABBITMQ_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: rabbitmq-username
+        - name: RABBITMQ_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: rabbitmq-password
+        - name: SERVICE_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: achievement-service-port
+        - name: ACHIEVEMENT_GROUP
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: achievement-group
+        - name: CONSUMER_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: achievement-consumer-name
+        - name: DLQ_STREAM
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: workouts-dlq
+        - name: MAX_RETRIES
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: max-retries
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8011
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8011
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "1000m"
+      initContainers:
+      - name: wait-for-db
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres-achievement -U postgres; do
+            echo "Waiting for postgres-achievement..."
+            sleep 2
+          done
+        env:
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: postgres-password
+      - name: wait-for-rabbitmq
+        image: rabbitmq:3.12-management-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z rabbitmq 5672; do
+            echo "Waiting for rabbitmq..."
+            sleep 2
+          done

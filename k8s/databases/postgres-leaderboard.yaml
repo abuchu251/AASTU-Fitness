@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-leaderboard
+  namespace: fitness-platform
+  labels:
+    app: postgres-leaderboard
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+  clusterIP: None
+  selector:
+    app: postgres-leaderboard
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-leaderboard-data
+  namespace: fitness-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: hostpath
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-leaderboard
+  namespace: fitness-platform
+spec:
+  serviceName: postgres-leaderboard
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-leaderboard
+  template:
+    metadata:
+      labels:
+        app: postgres-leaderboard
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        ports:
+        - containerPort: 5432
+          name: postgres
+        env:
+        - name: POSTGRES_USER
+          value: "postgres"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: postgres-password
+        - name: POSTGRES_DB
+          value: "leaderboarddb"
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        volumeMounts:
+        - name: postgres-leaderboard-data
+          mountPath: /var/lib/postgresql/data
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pg_isready -U postgres -d leaderboarddb
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pg_isready -U postgres -d leaderboarddb
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+      volumes:
+      - name: postgres-leaderboard-data
+        persistentVolumeClaim:
+          claimName: postgres-leaderboard-data
+

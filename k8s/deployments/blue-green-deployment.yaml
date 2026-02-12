@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: workout-ingest-service-blue
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    version: blue
+spec:
+  selector:
+    app: workout-ingest-service
+    version: blue
+  ports:
+  - port: 8010
+    targetPort: 8010
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workout-ingest-service-green
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    version: green
+spec:
+  selector:
+    app: workout-ingest-service
+    version: green
+  ports:
+  - port: 8010
+    targetPort: 8010
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workout-ingest-service
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+spec:
+  selector:
+    app: workout-ingest-service
+    version: blue  # Active version
+  ports:
+  - port: 8010
+    targetPort: 8010
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workout-ingest-service-blue
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    version: blue
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: workout-ingest-service
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: workout-ingest-service
+        version: blue
+    spec:
+      containers:
+      - name: workout-ingest-service
+        image: workout-ingest-service:blue
+        ports:
+        - containerPort: 8010
+        env:
+        - name: SERVICE_PORT
+          value: "8010"
+        # ... (other env vars from main deployment)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workout-ingest-service-green
+  namespace: fitness-platform
+  labels:
+    app: workout-ingest-service
+    version: green
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: workout-ingest-service
+      version: green
+  template:
+    metadata:
+      labels:
+        app: workout-ingest-service
+        version: green
+    spec:
+      containers:
+      - name: workout-ingest-service
+        image: workout-ingest-service:green
+        ports:
+        - containerPort: 8010
+        env:
+        - name: SERVICE_PORT
+          value: "8010"
+        # ... (other env vars from main deployment)
+

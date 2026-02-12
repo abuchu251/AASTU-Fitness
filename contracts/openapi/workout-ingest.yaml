@@ -1,0 +1,1274 @@
+openapi: 3.1.0
+info:
+  title: Workout Ingest Service
+  description: Service for ingesting workout records
+  version: 1.0.0
+paths:
+  /workouts/submit:
+    post:
+      summary: Submit Workout
+      description: "Submit a workout record.\n\nLogic:\n- If category='personal':\
+        \ Auto-approve, publish event immediately\n- If category='challenge': Check\
+        \ auto-approval rules, then either:\n  - Auto-approve if rules pass\n  - Mark\
+        \ as pending for HR review\n\nReturns:\n    Response with status ('approved'\
+        \ or 'pending') and workoutId"
+      operationId: submit_workout_workouts_submit_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /workouts/create:
+    post:
+      summary: Create Workout
+      description: "Create a new workout plan.\n\nCreates a workout with status='planned'.\
+        \ User can then update progress\nand finish it later.\n\nReturns:\n    Created\
+        \ workout with workoutId"
+      operationId: create_workout_workouts_create_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkoutRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /workouts/{workout_id}/update-progress:
+    post:
+      summary: Update Workout Progress
+      description: "Update workout progress.\n\nUpdates current distance/calories\
+        \ and sets status to 'in_progress'\nif not already in progress.\n\nReturns:\n\
+        \    Updated workout"
+      operationId: update_workout_progress_workouts__workout_id__update_progress_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: workout_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Workout ID
+          title: Workout Id
+        description: Workout ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProgressRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /workouts/{workout_id}/finish:
+    post:
+      summary: Finish Workout
+      description: "Finish a workout.\n\nMarks workout as completed. Uses current_distance/current_calories\n\
+        as final values, or target values if current not set.\n\nReturns:\n    Completed\
+        \ workout"
+      operationId: finish_workout_workouts__workout_id__finish_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: workout_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Workout ID
+          title: Workout Id
+        description: Workout ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /workouts:
+    get:
+      summary: Get Workouts
+      description: "Get list of workouts.\n\nIf userId is not provided and user is\
+        \ authenticated, returns only current user's workouts.\nIf userId is provided,\
+        \ returns that user's workouts (if current user has permission).\n\nArgs:\n\
+        \    userId: Optional filter by user ID\n    status: Optional filter by status\
+        \ ('planned', 'in_progress', 'completed')\n    limit: Maximum number of workouts\
+        \ to return (default: 50, max: 100)\n    session: Database session\n    \n\
+        Returns:\n    List of workouts ordered by created_at DESC"
+      operationId: get_workouts_workouts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: userId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Userid
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkoutResponse'
+                title: Response Get Workouts Workouts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /workouts/pending:
+    get:
+      summary: Get Pending Workouts
+      description: "HR endpoint to get all pending workouts awaiting approval.\n\n\
+        Args:\n    limit: Maximum number of workouts to return (default: 50, max:\
+        \ 100)\n    session: Database session\n    \nReturns:\n    List of pending\
+        \ workouts ordered by created_at DESC (oldest first for HR review)"
+      operationId: get_pending_workouts_workouts_pending_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkoutResponse'
+                title: Response Get Pending Workouts Workouts Pending Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /workouts/{workout_id}/approve:
+    post:
+      summary: Approve Workout
+      description: "HR endpoint to approve a pending workout.\n\nWhen approved:\n\
+        1. Updates workout status to 'approved'\n2. Records who approved and when\n\
+        3. Publishes workout.recorded event (triggers achievement engine)\n4. Achievement\
+        \ engine processes and updates leaderboard\n\nArgs:\n    workout_id: The workout\
+        \ ID to approve\n    approval_request: Contains approved_by (HR admin user_id)\n\
+        \    \nReturns:\n    Success response with workout details"
+      operationId: approve_workout_workouts__workout_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: workout_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Workout ID to approve
+          title: Workout Id
+        description: Workout ID to approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /workouts/{workout_id}/reject:
+    post:
+      summary: Reject Workout
+      description: "HR endpoint to reject a pending workout.\n\nWhen rejected:\n1.\
+        \ Updates workout status to 'rejected'\n2. Records rejection reason and who\
+        \ rejected\n3. Does NOT publish event (workout is not processed)\n4. Employee\
+        \ can see rejection reason\n\nArgs:\n    workout_id: The workout ID to reject\n\
+        \    rejection_request: Contains rejected_by and rejection_reason\n    \n\
+        Returns:\n    Success response with workout details"
+      operationId: reject_workout_workouts__workout_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: workout_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Workout ID to reject
+          title: Workout Id
+        description: Workout ID to reject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events:
+    post:
+      summary: Create Event
+      description: "HR endpoint to create a new fitness event/challenge.\n\nArgs:\n\
+        \    event_request: Event creation data\n    \nReturns:\n    Created event\
+        \ details"
+      operationId: create_event_events_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: List Events
+      description: "Get list of events.\n\nArgs:\n    status: Optional filter by status\
+        \ (draft, active, completed, cancelled)\n    event_category: Optional filter\
+        \ by category ('event' for competitions, 'challenge' for company challenges)\n\
+        \    limit: Maximum number of events to return (default: 50, max: 100)\n \
+        \   \nReturns:\n    List of events"
+      operationId: list_events_events_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: event_category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Category
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventResponse'
+                title: Response List Events Events Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}:
+    get:
+      summary: Get Event
+      description: "Get event details by ID.\n\nArgs:\n    event_id: Event ID\n  \
+        \  \nReturns:\n    Event details"
+      operationId: get_event_events__event_id__get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      summary: Update Event
+      description: "Update event details (HR only).\n\nArgs:\n    event_id: Event\
+        \ ID\n    event_update: Fields to update\n    \nReturns:\n    Updated event\
+        \ details"
+      operationId: update_event_events__event_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/join:
+    post:
+      summary: Join Event
+      description: "Employee endpoint to join an event.\n\nArgs:\n    event_id: Event\
+        \ ID to join\n    join_request: Contains user_id and optional team_id\n  \
+        \  \nReturns:\n    Success response"
+      operationId: join_event_events__event_id__join_post
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinEventRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/leave:
+    post:
+      summary: Leave Event
+      description: "Employee endpoint to leave an event.\n\nArgs:\n    event_id: Event\
+        \ ID to leave\n    user_id: User ID leaving the event\n    \nReturns:\n  \
+        \  Success response"
+      operationId: leave_event_events__event_id__leave_post
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveEventRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/check-join:
+    get:
+      summary: Check User Joined
+      description: "Check if current user has joined an event.\n\nArgs:\n    event_id:\
+        \ Event ID\n    current_user_id: Current authenticated user ID\n    \nReturns:\n\
+        \    Object with joined status"
+      operationId: check_user_joined_events__event_id__check_join_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/participants:
+    get:
+      summary: Get Event Participants
+      description: "Get all participants for an event with their pending workout status.\n\
+        HR admin only.\n\nArgs:\n    event_id: Event ID\n    current_user: Current\
+        \ authenticated HR admin user\n    \nReturns:\n    List of participants with\
+        \ pending workout information"
+      operationId: get_event_participants_events__event_id__participants_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParticipantWithWorkouts'
+                title: Response Get Event Participants Events  Event Id  Participants
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/participants/{user_id}/approve:
+    post:
+      summary: Approve Participant Challenge
+      description: "Approve a participant's entire challenge participation.\nThis\
+        \ approves all pending workouts for this participant in this challenge.\n\
+        HR admin only.\n\nArgs:\n    event_id: Event ID\n    user_id: User ID of participant\
+        \ to approve\n    current_user: Current authenticated HR admin user\n    \n\
+        Returns:\n    Success response with number of workouts approved"
+      operationId: approve_participant_challenge_events__event_id__participants__user_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: User ID
+          title: User Id
+        description: User ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/participants/{user_id}/reject:
+    post:
+      summary: Reject Participant Challenge
+      description: "Reject a participant's entire challenge participation.\nThis rejects\
+        \ all pending workouts for this participant in this challenge.\nHR admin only.\n\
+        \nArgs:\n    event_id: Event ID\n    user_id: User ID of participant to reject\n\
+        \    reject_request: Contains optional rejection_reason\n    current_user:\
+        \ Current authenticated HR admin user\n    \nReturns:\n    Success response\
+        \ with number of workouts rejected"
+      operationId: reject_participant_challenge_events__event_id__participants__user_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: User ID
+          title: User Id
+        description: User ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveParticipantRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/rank-participants:
+    post:
+      summary: Rank Event Participants
+      description: "HR admin endpoint to manually rank participants in a competitive\
+        \ event.\nOnly the event creator can rank participants.\nPositions 1-10 get\
+        \ points: 1st=10, 2nd=9, ..., 10th=1\n\nArgs:\n    event_id: Event ID\n  \
+        \  rankings_request: List of user_id and position pairs\n    \nReturns:\n\
+        \    Success response with updated rankings"
+      operationId: rank_event_participants_events__event_id__rank_participants_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRankingsRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /events/{event_id}/leaderboard:
+    get:
+      summary: Get Event Leaderboard
+      description: "Get leaderboard for a competitive event (top 10 ranked participants).\n\
+        \nArgs:\n    event_id: Event ID\n    \nReturns:\n    List of leaderboard entries\
+        \ sorted by position (1st to 10th)"
+      operationId: get_event_leaderboard_events__event_id__leaderboard_get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event ID
+          title: Event Id
+        description: Event ID
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventLeaderboardEntry'
+                title: Response Get Event Leaderboard Events  Event Id  Leaderboard
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /health:
+    get:
+      summary: Health
+      description: Health check endpoint
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    ApprovalRequest:
+      properties:
+        approved_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By
+      type: object
+      title: ApprovalRequest
+    ApproveParticipantRequest:
+      properties:
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+      type: object
+      title: ApproveParticipantRequest
+    CreateWorkoutRequest:
+      properties:
+        type:
+          type: string
+          title: Type
+        target_distance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Target Distance
+        target_duration:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Duration
+        target_calories:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Target Calories
+        target_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Target Date
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        eventId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Eventid
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+          default: personal
+      type: object
+      required:
+      - type
+      title: CreateWorkoutRequest
+    EventCreateRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        start_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Start Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: End Date
+        type:
+          type: string
+          title: Type
+          default: individual
+        event_category:
+          type: string
+          title: Event Category
+          default: challenge
+        rules:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Rules
+        auto_approval_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Approval Enabled
+          default: false
+      type: object
+      required:
+      - name
+      title: EventCreateRequest
+    EventLeaderboardEntry:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        position:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Position
+        points:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Points
+        ranked_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ranked At
+      type: object
+      required:
+      - user_id
+      - position
+      - points
+      - ranked_at
+      title: EventLeaderboardEntry
+    EventResponse:
+      properties:
+        event_id:
+          type: string
+          title: Event Id
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        start_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Date
+        end_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Date
+        status:
+          type: string
+          title: Status
+        type:
+          type: string
+          title: Type
+        event_category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Category
+          default: challenge
+        rules:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Rules
+        auto_approval_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Approval Enabled
+          default: false
+        created_at:
+          type: string
+          title: Created At
+        participant_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Participant Count
+      type: object
+      required:
+      - event_id
+      - name
+      - description
+      - created_by
+      - start_date
+      - end_date
+      - status
+      - type
+      - rules
+      - created_at
+      title: EventResponse
+    EventUpdateRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        start_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Start Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: End Date
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+        type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Type
+        rules:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Rules
+        auto_approval_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Auto Approval Enabled
+      type: object
+      title: EventUpdateRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    JoinEventRequest:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        team_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Team Id
+      type: object
+      required:
+      - user_id
+      title: JoinEventRequest
+    LeaveEventRequest:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+      type: object
+      required:
+      - user_id
+      title: LeaveEventRequest
+    ParticipantWithWorkouts:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        participant_id:
+          type: string
+          title: Participant Id
+        joined_at:
+          type: string
+          title: Joined At
+        status:
+          type: string
+          title: Status
+        has_pending_workouts:
+          type: boolean
+          title: Has Pending Workouts
+        pending_workout_count:
+          type: integer
+          title: Pending Workout Count
+      type: object
+      required:
+      - user_id
+      - participant_id
+      - joined_at
+      - status
+      - has_pending_workouts
+      - pending_workout_count
+      title: ParticipantWithWorkouts
+    RankParticipantRequest:
+      properties:
+        position:
+          type: integer
+          title: Position
+        user_id:
+          type: string
+          title: User Id
+      type: object
+      required:
+      - position
+      - user_id
+      title: RankParticipantRequest
+    RejectionRequest:
+      properties:
+        rejected_by:
+          type: string
+          title: Rejected By
+        rejection_reason:
+          type: string
+          title: Rejection Reason
+      type: object
+      required:
+      - rejected_by
+      - rejection_reason
+      title: RejectionRequest
+    UpdateProgressRequest:
+      properties:
+        current_distance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Current Distance
+        current_calories:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Current Calories
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+      type: object
+      title: UpdateProgressRequest
+    UpdateRankingsRequest:
+      properties:
+        rankings:
+          items:
+            $ref: '#/components/schemas/RankParticipantRequest'
+          type: array
+          title: Rankings
+      type: object
+      required:
+      - rankings
+      title: UpdateRankingsRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WorkoutRequest:
+      properties:
+        userId:
+          type: string
+          title: Userid
+        type:
+          type: string
+          title: Type
+        duration:
+          type: integer
+          title: Duration
+        distance:
+          type: number
+          title: Distance
+        calories:
+          type: number
+          title: Calories
+        eventId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Eventid
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+          default: personal
+      type: object
+      required:
+      - userId
+      - type
+      - duration
+      - distance
+      - calories
+      title: WorkoutRequest
+    WorkoutResponse:
+      properties:
+        workout_id:
+          type: string
+          title: Workout Id
+        user_id:
+          type: string
+          title: User Id
+        type:
+          type: string
+          title: Type
+        duration:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration
+        distance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Distance
+        calories:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Calories
+        target_distance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Target Distance
+        target_duration:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Duration
+        target_calories:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Target Calories
+        target_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Date
+        current_distance:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Current Distance
+        current_calories:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Current Calories
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        created_at:
+          type: string
+          title: Created At
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        event_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Id
+        approved_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By
+        approved_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved At
+        rejection_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rejection Reason
+      type: object
+      required:
+      - workout_id
+      - user_id
+      - type
+      - created_at
+      title: WorkoutResponse
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

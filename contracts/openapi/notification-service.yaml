@@ -1,0 +1,227 @@
+openapi: 3.1.0
+info:
+  title: Notification Service
+  description: Microservice for handling notifications
+  version: 1.0.0
+paths:
+  /api/v1/notifications/{user_id}:
+    get:
+      tags:
+      - notifications
+      summary: Get Notifications
+      description: "Get notifications for a user.\n\nArgs:\n    user_id: User ID\n\
+        \    status: Optional status filter\n    limit: Maximum number of notifications\
+        \ to return\n    session: Database session dependency\n    \nReturns:\n  \
+        \  List of notifications for the user"
+      operationId: get_notifications_api_v1_notifications__user_id__get
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: User ID to get notifications for
+          title: User Id
+        description: User ID to get notifications for
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter by status (pending, sent, failed)
+          title: Status
+        description: Filter by status (pending, sent, failed)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Maximum number of notifications to return
+          default: 50
+          title: Limit
+        description: Maximum number of notifications to return
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationResponse'
+                title: Response Get Notifications Api V1 Notifications  User Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications/send-test/{user_id}:
+    post:
+      tags:
+      - notifications
+      summary: Send Test Notification
+      description: "Create and send a test notification (useful for demos).\n\nArgs:\n\
+        \    user_id: User ID to send notification to\n    request: Test notification\
+        \ request with event_type, payload, and optional channel\n    session: Database\
+        \ session dependency\n    \nReturns:\n    Success message with notification\
+        \ details"
+      operationId: send_test_notification_api_v1_notifications_send_test__user_id__post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: User ID to send test notification to
+          title: User Id
+        description: User ID to send test notification to
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestNotificationRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/health:
+    get:
+      tags:
+      - notifications
+      summary: Health Check
+      description: "Health check endpoint.\n\nReturns:\n    Service health status"
+      operationId: health_check_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /health:
+    get:
+      summary: Health Check
+      description: "Health check endpoint.\n\nReturns:\n    Service health status"
+      operationId: health_check_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        service:
+          type: string
+          title: Service
+      type: object
+      required:
+      - status
+      - service
+      title: HealthResponse
+      description: Health check response model.
+    NotificationResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        notification_id:
+          type: string
+          title: Notification Id
+        event_type:
+          type: string
+          title: Event Type
+        channel:
+          type: string
+          title: Channel
+        status:
+          type: string
+          title: Status
+        created_at:
+          type: string
+          title: Created At
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - id
+      - notification_id
+      - event_type
+      - channel
+      - status
+      - created_at
+      - payload
+      title: NotificationResponse
+      description: Notification response model.
+    TestNotificationRequest:
+      properties:
+        event_type:
+          type: string
+          title: Event Type
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+        channel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Channel
+          default: console
+      type: object
+      required:
+      - event_type
+      - payload
+      title: TestNotificationRequest
+      description: Test notification request model.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

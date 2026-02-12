@@ -1,0 +1,124 @@
+# Network Policies for Pod-to-Pod Communication Security
+# Optional: Apply these for enhanced security
+# Usage: kubectl apply -f k8s/network-policy.yaml
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: fitness-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes:
+  - Egress
+  egress:
+  # Allow frontend to access backend services
+  - to:
+    - podSelector:
+        matchLabels:
+          app: auth-service
+    ports:
+    - protocol: TCP
+      port: 8012
+  - to:
+    - podSelector:
+        matchLabels:
+          app: workout-ingest-service
+    ports:
+    - protocol: TCP
+      port: 8010
+  - to:
+    - podSelector:
+        matchLabels:
+          app: achievement-engine
+    ports:
+    - protocol: TCP
+      port: 8011
+  - to:
+    - podSelector:
+        matchLabels:
+          app: analytics-leaderboard-service
+    ports:
+    - protocol: TCP
+      port: 8020
+  - to:
+    - podSelector:
+        matchLabels:
+          app: notification-service
+    ports:
+    - protocol: TCP
+      port: 8030
+  # Allow DNS
+  - to:
+    - namespaceSelector: {}
+    ports:
+    - protocol: UDP
+      port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-databases
+  namespace: fitness-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres-workout
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: workout-ingest-service
+    ports:
+    - protocol: TCP
+      port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-to-rabbitmq
+  namespace: fitness-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: rabbitmq
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: workout-ingest-service
+    ports:
+    - protocol: TCP
+      port: 5672
+  - from:
+    - podSelector:
+        matchLabels:
+          app: achievement-engine
+    ports:
+    - protocol: TCP
+      port: 5672
+  - from:
+    - podSelector:
+        matchLabels:
+          app: analytics-leaderboard-service
+    ports:
+    - protocol: TCP
+      port: 5672
+  - from:
+    - podSelector:
+        matchLabels:
+          app: notification-service
+    ports:
+    - protocol: TCP
+      port: 5672
+---
+# Note: Network Policies require a CNI plugin that supports them
+# (e.g., Calico, Cilium, Weave Net)
+# Apply only if your cluster supports Network Policies
+

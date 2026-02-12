@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: Analytics Leaderboard Service
+  description: Microservice for analytics and leaderboard functionality
+  version: 1.0.0
+paths:
+  /api/v1/leaderboard/top:
+    get:
+      tags:
+      - leaderboard
+      summary: Get Leaderboard Top
+      description: "Get top N users from the leaderboard (global or event-scoped).\n\
+        \nArgs:\n    n: Number of top users to return (1-100)\n    event_id: Optional\
+        \ event ID to get event-specific leaderboard. If not provided, returns global\
+        \ leaderboard.\n    session: Database session dependency\n    \nReturns:\n\
+        \    List of leaderboard entries ordered by total_points DESC"
+      operationId: get_leaderboard_top_api_v1_leaderboard_top_get
+      parameters:
+      - name: n
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of top users to return
+          default: 10
+          title: N
+        description: Number of top users to return
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Optional event ID for event-scoped leaderboard
+          title: Event Id
+        description: Optional event ID for event-scoped leaderboard
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaderboardEntry'
+                title: Response Get Leaderboard Top Api V1 Leaderboard Top Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/health:
+    get:
+      tags:
+      - leaderboard
+      summary: Health Check
+      description: "Health check endpoint.\n\nReturns:\n    Service health status"
+      operationId: health_check_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /health:
+    get:
+      summary: Health Check
+      description: "Health check endpoint.\n\nReturns:\n    Service health status"
+      operationId: health_check_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        service:
+          type: string
+          title: Service
+      type: object
+      required:
+      - status
+      - service
+      title: HealthResponse
+      description: Health check response model.
+    LeaderboardEntry:
+      properties:
+        user_id:
+          type: string
+          title: User Id
+        total_points:
+          type: integer
+          title: Total Points
+        rank:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Rank
+      type: object
+      required:
+      - user_id
+      - total_points
+      - rank
+      title: LeaderboardEntry
+      description: Leaderboard entry response model.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

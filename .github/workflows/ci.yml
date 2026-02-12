@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      e2e_base_url:
+        description: "Base URL for running E2E perf report (e.g. https://your-staging.example.com or http://localhost via self-hosted runner)"
+        required: false
+        default: ""
+      e2e_iterations:
+        description: "Number of E2E iterations"
+        required: false
+        default: "10"
+      e2e_propagation_timeout_s:
+        description: "Propagation timeout in seconds"
+        required: false
+        default: "25"
+
+jobs:
+  unit_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tests/e2e/requirements.txt
+
+      - name: Run pytest
+        run: |
+          pytest -q
+
+  e2e_perf_report:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e_base_url != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install E2E dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tests/e2e/requirements.txt
+
+      - name: Run E2E perf report
+        run: |
+          python tests/e2e/perf_report.py \
+            --base-url "${{ inputs.e2e_base_url }}" \
+            --iterations "${{ inputs.e2e_iterations }}" \
+            --propagation-timeout-s "${{ inputs.e2e_propagation_timeout_s }}" \
+            --retries 2 \
+            --retry-backoff-s 0.5 \
+            --out-md tests/e2e/perf_report.md \
+            --out-csv tests/e2e/perf_report.csv
+
+      - name: Upload report artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-perf-report
+          path: |
+            tests/e2e/perf_report.md
+            tests/e2e/perf_report.csv
